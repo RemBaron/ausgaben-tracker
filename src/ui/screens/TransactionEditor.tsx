@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { FxSource, Kind, Transaction } from '../../domain/types';
+import type { FxSource, Interval, Kind, Transaction } from '../../domain/types';
+import { INTERVALS, intervalLabel } from '../../domain/recurring';
+import { createRecurringFrom, materializeRecurring } from '../../db/repo';
+import { db } from '../../db/db';
 import { PAYMENT_METHODS } from '../../domain/types';
 import { useApp } from '../context';
 import { Segmented, Sheet, CatIcon } from '../components';
@@ -13,7 +16,7 @@ import { buildHistory, suggestCategory } from '../../domain/rules';
 import { defaultCategoryFor } from '../../domain/defaults';
 import { deleteTransaction, saveTransaction } from '../../db/repo';
 import { toast, toastError } from '../toast';
-import { useStoredState } from '../hooks';
+import { useLive, useStoredState } from '../hooks';
 
 interface FxState {
   rate: number;
@@ -40,6 +43,8 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
   const [tagsStr, setTagsStr] = useState(tx?.tags.join(', ') ?? '');
   const [showMore, setShowMore] = useState(!!(tx && (tx.notes || tx.tags.length || tx.description)));
   const [otherCur, setOtherCur] = useState(false);
+  const [repeat, setRepeat] = useState<Interval | 'none'>('none');
+  const series = useLive(() => (tx?.recurringId ? db.recurring.get(tx.recurringId) : undefined), [tx?.recurringId], undefined);
 
   const [fx, setFx] = useState<FxState | null>(tx ? { rate: tx.fxRate, rateDate: tx.fxDate, source: tx.fxSource } : null);
   const [fxLoading, setFxLoading] = useState(false);
@@ -140,6 +145,11 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
     };
     try {
       await saveTransaction(t);
+      if (isNew && repeat !== 'none') {
+        await createRecurringFrom(t, repeat);
+        const n = await materializeRecurring();
+        if (n > 0) toast(`${n} vergangene Termine der Serie nachgetragen`);
+      }
       if (isNew) {
         setLastCurrency(currency);
         setLastPayment(payment);
@@ -345,6 +355,38 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
             ))}
           </div>
         </div>
+
+        {isNew ? (
+          <div class="field">
+            <span class="label">Wiederholen</span>
+            <div class="chips wrap">
+              <button class={`chip ${repeat === 'none' ? 'active' : ''}`} onClick={() => setRepeat('none')}>
+                Nie
+              </button>
+              {INTERVALS.map((i) => (
+                <button key={i.value} class={`chip ${repeat === i.value ? 'active' : ''}`} onClick={() => setRepeat(i.value)}>
+                  {i.label}
+                </button>
+              ))}
+            </div>
+            {repeat !== 'none' && (
+              <span class="small muted">
+                Wird ab {fmtDate(date)} automatisch {intervalLabel(repeat).toLowerCase()} gebucht. Verwalten unter Mehr → Wiederkehrende Buchungen.
+                {date < todayISO() && ' Vergangene Termine bis heute werden nachgetragen.'}
+              </span>
+            )}
+          </div>
+        ) : (
+          tx?.recurringId && (
+            <div class="notice">
+              <Icon name="repeat" size={20} />
+              <div class="small">
+                Teil einer Serie{series ? ` (${intervalLabel(series.interval).toLowerCase()}, nächster Termin ${fmtDate(series.nextDate)})` : ''}. Änderungen hier
+                betreffen nur diese eine Buchung.
+              </div>
+            </div>
+          )
+        )}
 
         {!showMore ? (
           <button class="link" style={{ alignSelf: 'flex-start' }} onClick={() => setShowMore(true)}>

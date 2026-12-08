@@ -1,6 +1,8 @@
 /** Schreibzugriffe auf die Datenbank. */
 import { db } from './db';
-import type { ImportBatch, Kind, Transaction } from '../domain/types';
+import type { ImportBatch, Interval, Kind, Recurring, Transaction } from '../domain/types';
+import { dueDates, nextOccurrence } from '../domain/recurring';
+import { todayISO } from '../lib/dates';
 import { uid } from '../lib/id';
 import { getRate } from '../fx/fx';
 import { toEurMinor } from '../domain/money';
@@ -106,12 +108,119 @@ export async function applyRulesToUncategorized(): Promise<number> {
   return n;
 }
 
+// ---------- Wiederkehrende Buchungen ----------
+
+let materializing: Promise<number> | null = null;
+
+/**
+ * Legt alle fälligen Buchungen aller aktiven Serien bis heute an (holt verpasste Termine nach).
+ * IDs sind deterministisch (`rec-<serie>-<datum>`), dadurch entstehen auch bei parallelen Aufrufen keine Doppelten.
+ */
+export function materializeRecurring(today = todayISO()): Promise<number> {
+  if (!materializing) {
+    materializing = doMaterialize(today).finally(() => {
+      materializing = null;
+    });
+  }
+  return materializing;
+}
+
+async function doMaterialize(today: string): Promise<number> {
+  const due = await db.recurring.where('nextDate').belowOrEqual(today).toArray();
+  let created = 0;
+  for (const rec of due) {
+    const { dates, next } = dueDates(rec, today);
+    if (!rec.active) continue;
+    const txs: Transaction[] = [];
+    for (const date of dates) {
+      const fx = await getRate(rec.currency, date).catch(() => null);
+      if (!fx) break; // ohne Kurs nicht buchen – nächster Versuch beim nächsten Start
+      const now = Date.now();
+      txs.push({
+        id: `rec-${rec.id}-${date}`,
+        kind: rec.kind,
+        date,
+        merchant: rec.merchant,
+        description: rec.description,
+        categoryId: rec.categoryId,
+        amountMinor: rec.amountMinor,
+        currency: rec.currency,
+        fxRate: fx.rate,
+        fxDate: fx.rateDate,
+        fxSource: fx.source,
+        eurMinor: toEurMinor(rec.amountMinor, rec.currency, fx.rate),
+        paymentMethod: rec.paymentMethod,
+        notes: rec.notes,
+        tags: rec.tags,
+        source: 'manual',
+        account: '',
+        recurringId: rec.id,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    const newNext = txs.length === dates.length ? next : txs.length ? nextOccurrence(txs[txs.length - 1].date, rec.interval, rec.anchorDay) : rec.nextDate;
+    await db.transaction('rw', db.transactions, db.recurring, async () => {
+      for (const t of txs) {
+        // vorhandene (z. B. bereits bearbeitete) Buchung nie überschreiben
+        if (!(await db.transactions.get(t.id))) {
+          await db.transactions.add(t);
+          created++;
+        }
+      }
+      await db.recurring.update(rec.id, { nextDate: newNext, updatedAt: Date.now() });
+    });
+  }
+  return created;
+}
+
+/** Neue Serie aus einer gerade gespeicherten Buchung: die Buchung ist der erste Termin. */
+export async function createRecurringFrom(t: Transaction, interval: Interval, endDate?: string): Promise<Recurring> {
+  const anchorDay = Number(t.date.slice(8, 10));
+  const rec: Recurring = {
+    id: uid(),
+    kind: t.kind,
+    merchant: t.merchant,
+    description: t.description,
+    categoryId: t.categoryId,
+    amountMinor: t.amountMinor,
+    currency: t.currency,
+    paymentMethod: t.paymentMethod,
+    notes: t.notes,
+    tags: t.tags,
+    interval,
+    anchorDay,
+    startDate: t.date,
+    endDate: endDate || undefined,
+    nextDate: nextOccurrence(t.date, interval, anchorDay),
+    active: true,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  await db.transaction('rw', db.transactions, db.recurring, async () => {
+    await db.recurring.add(rec);
+    await db.transactions.put({ ...t, recurringId: rec.id, updatedAt: Date.now() });
+  });
+  return rec;
+}
+
+/** Serie löschen; bereits gebuchte Termine bleiben als normale Buchungen erhalten. */
+export async function deleteRecurring(id: string): Promise<void> {
+  await db.transaction('rw', db.transactions, db.recurring, async () => {
+    await db.transactions.where('recurringId').equals(id).modify((t) => {
+      delete t.recurringId;
+    });
+    await db.recurring.delete(id);
+  });
+}
+
 /** Kategorie löschen: Buchungen wandern in die Standardkategorie. */
 export async function deleteCategory(id: string, kind: Kind): Promise<void> {
   const target = defaultCategoryFor(kind);
   if (id === target) throw new Error('Die Standardkategorie kann nicht gelöscht werden.');
-  await db.transaction('rw', db.transactions, db.categories, db.rules, async () => {
+  await db.transaction('rw', [db.transactions, db.categories, db.rules, db.recurring], async () => {
     await db.transactions.where('categoryId').equals(id).modify({ categoryId: target });
+    await db.recurring.filter((r) => r.categoryId === id).modify({ categoryId: target });
     await db.rules.filter((r) => r.categoryId === id).delete();
     await db.categories.delete(id);
   });

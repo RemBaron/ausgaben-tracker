@@ -16,6 +16,7 @@ export interface AppCtx {
   go: (tab: Tab) => void;
   listFilter: Filter;
   setListFilter: (f: Filter) => void;
+  lockNow: () => void;
 }
 
 export const Ctx = createContext<AppCtx>(null as unknown as AppCtx);

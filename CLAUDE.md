@@ -12,6 +12,14 @@ Lokale Ausgaben-PWA. Alle Daten liegen in IndexedDB auf dem Handy, es gibt kein 
 - Währungen ohne EZB-Kurs: Kurs wird manuell eingetragen (Fallback-Kurse unter Mehr → Wechselkurse).
 - Design: moderner Banking-App-Stil (blauer Verlauf im Header, Karten, Tab-Leiste mit FAB). Bewusst **ohne** fremde Marken, Logos oder Namen.
 
+## Erweiterungen (08.12.2026, vom Nutzer gewünscht)
+- Budgets pro Kategorie (`Category.budgetMinor`, EUR-Cent, monatlich), Stufen ok/warn ≥80 %/over >100 % in `budgetStatus()`.
+- Wiederkehrende Buchungen: Tabelle `recurring` (Dexie v2). `materializeRecurring()` bucht fällige Termine mit
+  deterministischer ID `rec-<serie>-<datum>` und überschreibt nie bestehende Buchungen. Löschen einer Serie behält die Buchungen.
+- Berichte: `ReportSheet` mit Monats- und Jahresansicht.
+- App-Sperre mit PIN **und** Fingerabdruck (`src/lock/`). Konfiguration in `db.meta` Schlüssel `'lock'`, nicht im Backup.
+  Fingerabdruck nur auf dem Handy testbar (WebAuthn-Plattform-Authenticator).
+
 ## Technik / Stolperfallen
 - Beträge immer als Ganzzahl in Minor Units (`amountMinor`, `eurMinor`); `fxRate`, `fxDate`, `fxSource` werden pro Buchung fixiert.
 - Duplikat-Hash: `assignHashes()` in `src/import/draft.ts`. **Formel nicht ändern**, sonst werden alte Importe nicht mehr als Duplikat erkannt.

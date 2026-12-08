@@ -37,6 +37,35 @@ export interface Transaction {
   /** Hash für die Duplikaterkennung beim Import */
   importHash?: string;
   importBatchId?: string;
+  /** gehört zu einer wiederkehrenden Buchung (Serie) */
+  recurringId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type Interval = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+
+/** Vorlage für eine wiederkehrende Buchung (Miete, Abo, Gehalt …). */
+export interface Recurring {
+  id: string;
+  kind: Kind;
+  merchant: string;
+  description: string;
+  categoryId: string;
+  amountMinor: number;
+  currency: string;
+  paymentMethod: string;
+  notes: string;
+  tags: string[];
+  interval: Interval;
+  /** Tag im Monat (1–31) für monatlich/vierteljährlich/jährlich; bei kürzeren Monaten der letzte Tag */
+  anchorDay: number;
+  startDate: string;
+  /** optionales Enddatum (inklusive) */
+  endDate?: string;
+  /** nächstes noch nicht gebuchtes Datum */
+  nextDate: string;
+  active: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -53,6 +82,8 @@ export interface Category {
   excluded: boolean;
   archived: boolean;
   order: number;
+  /** Monatsbudget in Euro-Cent (nur Ausgaben-Kategorien); leer = kein Budget */
+  budgetMinor?: number;
 }
 
 export interface Rule {

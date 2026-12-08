@@ -75,6 +75,34 @@ export function monthlySeries(txs: Transaction[], cats: CatMap, endMonth: string
   return points;
 }
 
+// ---------- Budgets ----------
+
+export interface BudgetStatus {
+  category: Category;
+  budget: number;
+  spent: number;
+  /** 0..∞ (1 = 100 %) */
+  ratio: number;
+  level: 'ok' | 'warn' | 'over';
+}
+
+/** Budget-Auslastung aller Kategorien mit Monatsbudget für die übergebenen Buchungen (ein Monat). */
+export function budgetStatus(monthTxs: Transaction[], categories: Category[]): BudgetStatus[] {
+  const spentBy = new Map<string, number>();
+  for (const t of monthTxs) {
+    if (t.kind === 'expense') spentBy.set(t.categoryId, (spentBy.get(t.categoryId) ?? 0) + t.eurMinor);
+  }
+  return categories
+    .filter((c) => c.kind === 'expense' && !c.archived && (c.budgetMinor ?? 0) > 0)
+    .map((c) => {
+      const budget = c.budgetMinor!;
+      const spent = spentBy.get(c.id) ?? 0;
+      const ratio = spent / budget;
+      return { category: c, budget, spent, ratio, level: ratio > 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok' } as BudgetStatus;
+    })
+    .sort((a, b) => b.ratio - a.ratio);
+}
+
 // ---------- Filter ----------
 
 export type Period = 'month' | 'year' | 'all' | 'range';

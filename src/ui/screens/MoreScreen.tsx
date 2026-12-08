@@ -14,15 +14,21 @@ import { createBackup, download, exportFileName, restoreBackup } from '../../exp
 import { toast, toastError } from '../toast';
 import { getTheme, setTheme, type Theme } from '../theme';
 import { ExportSheet } from './ExportSheet';
+import { ReportSheet } from './ReportSheet';
+import { BudgetsSheet } from '../budgets';
+import { RecurringSheet } from '../recurring';
+import { LockSettingsSheet } from '../../lock/LockSettings';
 import { defaultCategoryFor } from '../../domain/defaults';
 
-type Page = 'categories' | 'rules' | 'fx' | 'backup' | 'history' | 'about' | 'export' | null;
+type Page = 'categories' | 'rules' | 'fx' | 'backup' | 'history' | 'about' | 'export' | 'report' | 'budgets' | 'recurring' | 'lock' | null;
 
 export function MoreScreen() {
-  const { txs, categories, rules } = useApp();
+  const { txs, categories, rules, lockNow } = useApp();
   const [page, setPage] = useState<Page>(null);
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const batches = useLive(() => db.importBatches.count(), [], 0);
+  const recurringCount = useLive(() => db.recurring.count(), [], 0);
+  const lockOn = useLive(async () => !!(await db.meta.get('lock')), [], false);
 
   return (
     <>
@@ -32,6 +38,19 @@ export function MoreScreen() {
         </div>
       </header>
       <main class="container stack">
+        <section class="card flush">
+          <ListItem icon="chart" title="Berichte" sub="Monats- und Jahresübersicht" onClick={() => setPage('report')} />
+          <div class="divider" />
+          <ListItem
+            icon="wallet"
+            title="Budgets"
+            sub={`${categories.filter((c) => (c.budgetMinor ?? 0) > 0 && !c.archived).length} Kategorien mit Monatsbudget`}
+            onClick={() => setPage('budgets')}
+          />
+          <div class="divider" />
+          <ListItem icon="repeat" title="Wiederkehrende Buchungen" sub={`${recurringCount} Serien · Miete, Abos, Gehalt`} onClick={() => setPage('recurring')} />
+        </section>
+
         <section class="card flush">
           <ListItem icon="tag" title="Kategorien" sub={`${categories.filter((c) => !c.archived).length} aktiv · anpassbar`} onClick={() => setPage('categories')} />
           <div class="divider" />
@@ -65,6 +84,8 @@ export function MoreScreen() {
         </section>
 
         <section class="card flush">
+          <ListItem icon="lock" title="App-Sperre" sub={lockOn ? 'Aktiv · PIN / Fingerabdruck' : 'PIN & Fingerabdruck einrichten'} onClick={() => setPage('lock')} />
+          <div class="divider" />
           <ListItem icon="shield" title="Datenschutz & Speicher" sub="Alle Daten bleiben auf diesem Gerät" onClick={() => setPage('about')} />
         </section>
         <p class="center tiny faint">Ausgaben · v0.1 · offline-fähig</p>
@@ -77,6 +98,10 @@ export function MoreScreen() {
       {page === 'history' && <HistoryPage onClose={() => setPage(null)} />}
       {page === 'about' && <AboutPage onClose={() => setPage(null)} />}
       {page === 'export' && <ExportSheet txs={txs} scopeLabel="Alle Buchungen" onClose={() => setPage(null)} />}
+      {page === 'report' && <ReportSheet initialMode="month" onClose={() => setPage(null)} />}
+      {page === 'budgets' && <BudgetsSheet onClose={() => setPage(null)} />}
+      {page === 'recurring' && <RecurringSheet onClose={() => setPage(null)} />}
+      {page === 'lock' && <LockSettingsSheet onClose={() => setPage(null)} onLockNow={lockNow} />}
     </>
   );
 }

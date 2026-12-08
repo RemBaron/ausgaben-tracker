@@ -147,6 +147,7 @@ export interface Backup {
   fallbackRates: unknown[];
   importProfiles: unknown[];
   importBatches: unknown[];
+  recurring?: unknown[];
 }
 
 export async function createBackup(): Promise<string> {
@@ -159,7 +160,8 @@ export async function createBackup(): Promise<string> {
     rules: await db.rules.toArray(),
     fallbackRates: await db.fallbackRates.toArray(),
     importProfiles: await db.importProfiles.toArray(),
-    importBatches: await db.importBatches.toArray()
+    importBatches: await db.importBatches.toArray(),
+    recurring: await db.recurring.toArray()
   };
   return JSON.stringify(backup);
 }
@@ -172,9 +174,10 @@ export async function restoreBackup(json: string): Promise<number> {
   }
   await db.transaction(
     'rw',
-    [db.transactions, db.categories, db.rules, db.fallbackRates, db.importProfiles, db.importBatches],
+    [db.transactions, db.categories, db.rules, db.fallbackRates, db.importProfiles, db.importBatches, db.recurring],
     async () => {
       await Promise.all([
+        db.recurring.clear(),
         db.transactions.clear(),
         db.categories.clear(),
         db.rules.clear(),
@@ -188,6 +191,7 @@ export async function restoreBackup(json: string): Promise<number> {
       await db.fallbackRates.bulkAdd((data.fallbackRates ?? []) as never[]);
       await db.importProfiles.bulkAdd((data.importProfiles ?? []) as never[]);
       await db.importBatches.bulkAdd((data.importBatches ?? []) as never[]);
+      await db.recurring.bulkAdd((data.recurring ?? []) as never[]);
     }
   );
   return data.transactions.length;

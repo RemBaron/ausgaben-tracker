@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { materializeRecurring } from './db/repo';
+import { getLockConfig, type LockConfig } from './lock/lock';
+import { LockScreen } from './lock/LockScreen';
+import { toast } from './ui/toast';
 import { db, requestPersistentStorage } from './db/db';
 import type { Kind, Transaction } from './domain/types';
 import { catMap, type Filter } from './domain/stats';
@@ -8,6 +12,7 @@ import { Ctx, defaultFilter, type AppCtx, type Tab } from './ui/context';
 import { useLive } from './ui/hooks';
 import { Icon } from './ui/icons';
 import { Toasts } from './ui/toast';
+
 import { HomeScreen } from './ui/screens/HomeScreen';
 import { TransactionsScreen } from './ui/screens/TransactionsScreen';
 import { ImportScreen } from './ui/screens/ImportScreen';
@@ -24,9 +29,55 @@ export function App() {
   const rules = useLive(() => db.rules.orderBy('order').toArray(), [], []);
   const cats = useMemo(() => catMap(categories), [categories]);
 
-  // Einmalig beim Start: Speicher dauerhaft anfordern und Fallback-Kurse auffrischen (wenn online)
+  // ---------- App-Sperre ----------
+  // 'checking' = Konfiguration wird gelesen, 'locked' = Sperrbildschirm, 'open' = entsperrt
+  const [lockState, setLockState] = useState<'checking' | 'locked' | 'open'>('checking');
+  const [lockCfg, setLockCfg] = useState<LockConfig | null>(null);
+  const [everUnlocked, setEverUnlocked] = useState(false);
+  const hiddenAt = useRef<number | null>(null);
+  const cfgRef = useRef<LockConfig | null>(null);
+  cfgRef.current = lockCfg;
+
+  useEffect(() => {
+    const load = () =>
+      getLockConfig().then((cfg) => {
+        setLockCfg(cfg);
+        setLockState((s) => (s === 'checking' ? (cfg ? 'locked' : 'open') : s));
+      });
+    load();
+    window.addEventListener('lockconfig', load);
+    return () => window.removeEventListener('lockconfig', load);
+  }, []);
+
+  useEffect(() => {
+    if (lockState === 'open') setEverUnlocked(true);
+  }, [lockState]);
+
+  // Fällige Serienbuchungen anlegen (nach dem Entsperren und bei jeder Rückkehr in die App)
+  const runRecurring = () =>
+    materializeRecurring()
+      .then((n) => n > 0 && toast(`${n} wiederkehrende ${n === 1 ? 'Buchung' : 'Buchungen'} eingetragen`))
+      .catch((e) => console.error(e));
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt.current = Date.now();
+        return;
+      }
+      const cfg = cfgRef.current;
+      if (cfg && hiddenAt.current !== null && Date.now() - hiddenAt.current >= cfg.timeoutSec * 1000) setLockState('locked');
+      hiddenAt.current = null;
+      runRecurring();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  // Einmalig beim Start: Speicher dauerhaft anfordern, Serien buchen, Fallback-Kurse auffrischen (wenn online)
   useEffect(() => {
     requestPersistentStorage();
+    runRecurring();
     (async () => {
       const used = (await db.transactions.orderBy('currency').uniqueKeys()).map(String);
       await refreshFallbackRates([...QUICK_CURRENCIES, ...used]).catch(() => 0);
@@ -47,12 +98,18 @@ export function App() {
     openEditor: (opts) => setEditor(opts ?? {}),
     go,
     listFilter,
-    setListFilter
+    setListFilter,
+    lockNow: () => setLockState('locked')
   };
+
+  if (lockState === 'checking') return <div class="app" />;
+  // Vor dem ersten Entsperren nichts von den Daten rendern
+  if (lockState === 'locked' && !everUnlocked && lockCfg) return <LockScreen cfg={lockCfg} onUnlock={() => setLockState('open')} />;
 
   return (
     <Ctx.Provider value={ctx}>
-      <div class="app">
+      {lockState === 'locked' && lockCfg && <LockScreen cfg={lockCfg} onUnlock={() => setLockState('open')} />}
+      <div class="app" aria-hidden={lockState === 'locked'}>
         {tab === 'home' && <HomeScreen />}
         {tab === 'list' && <TransactionsScreen />}
         {tab === 'import' && <ImportScreen />}

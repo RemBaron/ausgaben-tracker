@@ -330,7 +330,7 @@ button {
 
 .quick-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
 }
 .quick-action {
@@ -343,8 +343,8 @@ button {
   color: var(--text);
 }
 .quick-action .qa-icon {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 18px;
   display: grid;
   place-items: center;
@@ -1244,6 +1244,165 @@ button {
 }
 .switch.on::after {
   transform: translateX(20px);
+}
+
+.budget-row {
+  padding: 10px 0;
+}
+.budget-row + .budget-row {
+  border-top: 1px solid var(--border);
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 6px;
+}
+
+/* ---------- Berichte ---------- */
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.report-table th,
+.report-table td {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.report-table th:first-child,
+.report-table td:first-child {
+  text-align: left;
+}
+.report-table th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.report-table tbody tr {
+  cursor: pointer;
+}
+.report-table tbody tr:active {
+  background: var(--surface-2);
+}
+.report-table tfoot td {
+  font-weight: 750;
+  border-bottom: 0;
+}
+.delta {
+  font-size: 12px;
+  font-weight: 650;
+}
+.delta.up {
+  color: var(--neg);
+}
+.delta.down {
+  color: var(--pos);
+}
+.daybars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 90px;
+}
+.daybars .d {
+  flex: 1;
+  background: var(--primary);
+  border-radius: 3px 3px 1px 1px;
+  min-height: 1px;
+  opacity: 0.85;
+}
+.daybars .d.we {
+  opacity: 0.5;
+}
+.daybars .d.empty {
+  background: var(--surface-3);
+}
+
+/* ---------- Sperrbildschirm ---------- */
+.lock {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: radial-gradient(120% 90% at 100% 0%, var(--hero-2) 0%, var(--hero-1) 65%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: calc(var(--safe-t) + 24px) 24px calc(var(--safe-b) + 24px);
+}
+.lock.inline {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  border-radius: 22px;
+  padding: 24px 12px;
+  gap: 14px;
+}
+.lock.inline .pinpad {
+  grid-template-columns: repeat(3, 64px);
+  gap: 12px 22px;
+}
+.lock.inline .pinpad button {
+  width: 64px;
+  height: 64px;
+}
+.lock .dots {
+  display: flex;
+  gap: 14px;
+  height: 18px;
+}
+.lock .dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+}
+.lock .dot.on {
+  background: #fff;
+  border-color: #fff;
+}
+.lock .dots.shake {
+  animation: shake 0.35s;
+}
+.pinpad {
+  display: grid;
+  grid-template-columns: repeat(3, 72px);
+  gap: 16px 26px;
+}
+.pinpad button {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 550;
+  display: grid;
+  place-items: center;
+}
+.pinpad button:active {
+  background: rgba(255, 255, 255, 0.28);
+}
+.pinpad button.plain {
+  background: none;
+}
+.pinpad button:disabled {
+  opacity: 0.35;
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
 }
 
 .kpi-grid {

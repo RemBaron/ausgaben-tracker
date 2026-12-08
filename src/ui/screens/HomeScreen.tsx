@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'preact/hooks';
 import { useApp, defaultFilter } from '../context';
-import { addMonths, currentMonth, monthLabel } from '../../lib/dates';
-import { byCategory, monthlySeries, sortTx, totals } from '../../domain/stats';
+import { addMonths, currentMonth, daysInMonthOf, monthLabel } from '../../lib/dates';
+import { budgetStatus, byCategory, monthlySeries, sortTx, totals } from '../../domain/stats';
+import { BudgetRow, BudgetsSheet } from '../budgets';
+import { ReportSheet } from './ReportSheet';
 import { formatEur } from '../../domain/money';
 import { Icon } from '../icons';
 import { Donut, MonthBars } from '../charts';
@@ -20,6 +22,9 @@ export function HomeScreen() {
   const { txs, cats } = app;
   const [month, setMonth] = useState(currentMonth());
   const [showExport, setShowExport] = useState(false);
+  const [showBudgets, setShowBudgets] = useState(false);
+  const [showAllBudgets, setShowAllBudgets] = useState(false);
+  const [report, setReport] = useState<{ mode: 'month' | 'year'; month: string } | null>(null);
 
   const monthTx = useMemo(() => txs.filter((t) => t.date.startsWith(month)), [txs, month]);
   const t = useMemo(() => totals(monthTx, cats), [monthTx, cats]);
@@ -30,6 +35,10 @@ export function HomeScreen() {
   const catSums = useMemo(() => byCategory(monthTx, cats, 'expense'), [monthTx, cats]);
   const series = useMemo(() => monthlySeries(txs, cats, month, 6), [txs, cats, month]);
   const recent = useMemo(() => sortTx(monthTx).slice(0, 6), [monthTx]);
+
+  const budgets = useMemo(() => budgetStatus(monthTx, app.categories), [monthTx, app.categories]);
+  const overBudget = budgets.filter((b) => b.level === 'over').length;
+  const daysLeft = month === currentMonth() ? daysInMonthOf(month) - new Date().getDate() + 1 : undefined;
 
   const diff = prev.expense > 0 ? Math.round(((t.expense - prev.expense) / prev.expense) * 100) : null;
   const isCurrent = month === currentMonth();
@@ -114,6 +123,12 @@ export function HomeScreen() {
               </span>
               Import
             </button>
+            <button class="quick-action" onClick={() => setReport({ mode: 'month', month })}>
+              <span class="qa-icon">
+                <Icon name="chart" />
+              </span>
+              Berichte
+            </button>
             <button class="quick-action" onClick={() => setShowExport(true)}>
               <span class="qa-icon">
                 <Icon name="share" />
@@ -138,6 +153,36 @@ export function HomeScreen() {
           </section>
         ) : (
           <div class="home-grid" style={{ marginTop: 14 }}>
+            <section class="card">
+              <div class="card-title">
+                <span>Budgets {isCurrent ? 'diesen Monat' : monthLabel(month).split(' ')[0]}</span>
+                <button class="link" onClick={() => setShowBudgets(true)}>
+                  {budgets.length ? 'Bearbeiten' : 'Festlegen'}
+                </button>
+              </div>
+              {budgets.length === 0 ? (
+                <button class="row small muted" style={{ textAlign: 'left' }} onClick={() => setShowBudgets(true)}>
+                  <Icon name="wallet" size={18} /> Lege Monatsbudgets pro Kategorie fest und sieh sofort, wie viel noch übrig ist.
+                </button>
+              ) : (
+                <>
+                  {overBudget > 0 && (
+                    <div class="notice err small" style={{ marginBottom: 6 }}>
+                      <Icon name="alert" size={18} /> {overBudget} {overBudget === 1 ? 'Budget' : 'Budgets'} überschritten
+                    </div>
+                  )}
+                  {budgets.slice(0, showAllBudgets ? undefined : 4).map((b) => (
+                    <BudgetRow key={b.category.id} b={b} daysLeft={daysLeft} />
+                  ))}
+                  {budgets.length > 4 && (
+                    <button class="link" onClick={() => setShowAllBudgets(!showAllBudgets)}>
+                      {showAllBudgets ? 'Weniger anzeigen' : `Alle ${budgets.length} anzeigen`}
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+
             <section class="card">
               <div class="card-title">
                 <span>Ausgaben nach Kategorie</span>
@@ -174,7 +219,12 @@ export function HomeScreen() {
 
             <section class="card">
               <div class="card-title">
-                <span>Verlauf</span>
+                <span>
+                  Verlauf{' '}
+                  <button class="link" style={{ marginLeft: 6 }} onClick={() => setReport({ mode: 'year', month })}>
+                    Jahresübersicht
+                  </button>
+                </span>
                 <span class="tiny muted row" style={{ gap: 10 }}>
                   <span class="row" style={{ gap: 4 }}>
                     <span class="legend-dot" style={{ background: 'var(--primary)' }} /> Ausgaben
@@ -218,6 +268,8 @@ export function HomeScreen() {
         )}
       </main>
       {showExport && <ExportSheet txs={txs} scopeLabel="Alle Buchungen" onClose={() => setShowExport(false)} />}
+      {showBudgets && <BudgetsSheet onClose={() => setShowBudgets(false)} />}
+      {report && <ReportSheet initialMode={report.mode} initialMonth={report.month} onClose={() => setReport(null)} />}
     </>
   );
 }

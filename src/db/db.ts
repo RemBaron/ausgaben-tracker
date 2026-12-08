@@ -5,6 +5,7 @@ import type {
   FxCacheEntry,
   ImportBatch,
   ImportProfile,
+  Recurring,
   Rule,
   Transaction
 } from '../domain/types';
@@ -24,6 +25,7 @@ export class AppDB extends Dexie {
   importProfiles!: Table<ImportProfile, string>;
   importBatches!: Table<ImportBatch, string>;
   meta!: Table<MetaEntry, string>;
+  recurring!: Table<Recurring, string>;
 
   constructor() {
     super('ausgaben-tracker');
@@ -36,6 +38,11 @@ export class AppDB extends Dexie {
       importProfiles: 'id, signature',
       importBatches: 'id, importedAt',
       meta: 'key'
+    });
+    // v2: wiederkehrende Buchungen (bestehende Daten bleiben unverändert erhalten)
+    this.version(2).stores({
+      transactions: 'id, date, kind, categoryId, currency, source, account, importHash, importBatchId, recurringId',
+      recurring: 'id, nextDate'
     });
 
     // Erststart: Standardkategorien und -regeln anlegen

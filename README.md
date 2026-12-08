@@ -14,6 +14,10 @@ Die App funktioniert vollständig offline.
 | **Duplikate** | Hash aus Konto + Datum + Richtung + Betrag + Währung + Text (bei CAMT die Bankreferenz). Gleiche Buchungen am selben Tag werden durchnummeriert. Wird ein manueller Eintrag erkannt, erscheint der Hinweis „ähnlich“ |
 | **Kategorien** | Anpassbare Standardliste, Regeln (Suchbegriffe → Kategorie oder „ignorieren“). Die App merkt sich, welche Kategorie du einem Händler zugeordnet hast. Kategorien „nicht in Summen“ (Umbuchung, Sparen & Investieren, Bargeldabhebung) |
 | **Übersicht** | Dashboard im Banking-Stil: Monatsausgaben, Vergleich mit dem Vormonat, Einnahmen/Saldo, Ringdiagramm nach Kategorie, Verlauf über 6 Monate, letzte Umsätze |
+| **Budgets** | Monatsbudget pro Ausgaben-Kategorie (*Mehr → Budgets*). Die Übersicht zeigt Fortschrittsbalken, Restbetrag pro Tag und warnt ab 80 % (gelb) bzw. über 100 % (rot) |
+| **Wiederkehrende Buchungen** | Im Editor „Wiederholen“ wählen (wöchentlich, monatlich, vierteljährlich, jährlich). Fällige Termine werden beim Öffnen der App automatisch gebucht, verpasste nachgetragen. Verwaltung mit Pause, Enddatum und Fixkosten-Summe unter *Mehr → Wiederkehrende Buchungen* |
+| **Berichte** | Monatsbericht (Vergleich mit Vormonat und Vorjahr, Tagesverlauf, Budgets, Kategorien, Top-Händler, größte Ausgaben) und Jahresbericht (Monatstabelle, Kategorien, Top-10-Händler, Vergleich mit dem Vorjahreszeitraum) |
+| **App-Sperre** | 4- oder 6-stellige PIN, optional Fingerabdruck (WebAuthn/Displaysperre des Handys). Sperre sofort oder nach 1/5/15 Minuten im Hintergrund. Nach 5 Fehlversuchen wachsende Wartezeit. „PIN vergessen?“ löscht alle Daten (vorher Backup!) |
 | **Umsätze** | Suche, Filter (Zeitraum, Art, Kategorie, Währung, Quelle, Konto), Gruppierung (Tag, Monat, Kategorie, Währung, Quelle, Konto), **Tabellenansicht** mit Sortierung, Originalbetrag als Zusatzinfo |
 | **Export** | CSV mit UTF-8-BOM (Variante *Standard* oder *Excel-DE*) und JSON, über das Android-Teilen-Menü oder als Download. Vollständiges JSON-Backup samt Wiederherstellung |
 | **Auswertung am PC** | `tools/analyse/analyse.py`: Monats-, Kategorie-, Händler- und Währungsberichte, Excel-Bericht, SQLite-Datenbank, Diagramme |
@@ -45,7 +49,7 @@ Weitere Befehle:
 
 | Befehl | Zweck |
 |---|---|
-| `npm test` | Unit-Tests (Parser, Duplikate, Regeln, Export) |
+| `npm test` | Unit-Tests (Parser, Duplikate, Regeln, Export, Serien, Budgets) |
 | `npm run typecheck` | TypeScript-Prüfung |
 | `npm run build` | Produktions-Build nach `dist/` |
 | `npm run preview` | Build lokal testen |
@@ -144,7 +148,8 @@ ausgaben-tracker/
 │  ├─ fx/                  Wechselkurse: Cache → EZB → Fallback
 │  ├─ import/              CSV (PapaParse), CAMT.053, Zahlen/Datum-Parser, Entwürfe + Duplikat-Hashes
 │  ├─ export/              CSV/JSON, Teilen/Download, Backup/Restore
-│  └─ ui/                  Komponenten, Diagramme (SVG), Hooks, Screens
+│  ├─ lock/                App-Sperre: PIN-Hash (PBKDF2), Fingerabdruck (WebAuthn), Sperrbildschirm
+│  └─ ui/                  Komponenten, Diagramme (SVG), Hooks, Screens, Budgets, Serien, Berichte
 ├─ tests/                  Vitest
 └─ tools/
    ├─ analyse/             Python-Auswertung + Beispieldaten
@@ -158,4 +163,6 @@ ausgaben-tracker/
 - Speicherung ausschließlich lokal (IndexedDB). Die App fordert `navigator.storage.persist()` an.
 - Einzige Netzwerkanfrage: öffentliche EZB-Kurse von `api.frankfurter.dev` bzw. `api.frankfurter.app`.
   Übertragen werden nur Währungscode und Datum.
+- Die App-Sperre speichert nur einen gesalzenen PIN-Hash (PBKDF2-SHA256). Sie schützt vor fremden Blicken auf dem
+  entsperrten Handy, verschlüsselt die Daten aber nicht. Die Sperr-Einstellungen sind nicht Teil des Backups.
 - Echte Kontoauszüge und Exporte gehören nicht ins Git-Repo (`.gitignore` schließt `daten/` und `*.export.csv` aus).
