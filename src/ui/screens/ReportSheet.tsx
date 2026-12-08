@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { useApp } from '../context';
 import type { Transaction } from '../../domain/types';
+import type { MerchantIndex } from '../../domain/merchants';
 import { budgetStatus, byCategory, isCounted, monthlySeries, totals, type CatMap } from '../../domain/stats';
 import { addMonths, currentMonth, daysInMonthOf, fmtDate, monthLabel, monthShort } from '../../lib/dates';
 import { formatEur } from '../../domain/money';
@@ -29,12 +30,13 @@ function savingsRate(income: number, expense: number): string {
   return `${Math.round(((income - expense) / income) * 100)} %`;
 }
 
-function topMerchants(txs: Transaction[], cats: CatMap, n: number) {
+function topMerchants(txs: Transaction[], cats: CatMap, n: number, merchants: MerchantIndex) {
   const m = new Map<string, { name: string; sum: number; count: number }>();
   for (const t of txs) {
     if (t.kind !== 'expense' || !isCounted(t, cats)) continue;
-    const name = t.merchant || t.description || '—';
-    const key = name.toLowerCase();
+    // zusammengefasste Händler (Mehr → Händler) zählen als einer
+    const name = merchants.name(t.merchant) || t.description || '—';
+    const key = merchants.groupId(t.merchant) || name.toLowerCase();
     const e = m.get(key) ?? { name, sum: 0, count: 0 };
     e.sum += t.eurMinor;
     e.count++;
@@ -92,7 +94,7 @@ function Switcher({ label, onPrev, onNext, nextDisabled }: { label: string; onPr
 // ---------------------------------------------------------------------------
 
 function MonthReport({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
-  const { txs, cats, categories, openEditor } = useApp();
+  const { txs, cats, categories, openEditor, merchants } = useApp();
   const inMonth = (m: string) => txs.filter((t) => t.date.startsWith(m));
   const cur = useMemo(() => inMonth(month), [txs, month]);
   const prevM = addMonths(month, -1);
@@ -226,7 +228,7 @@ function MonthReport({ month, setMonth }: { month: string; setMonth: (m: string)
           {biggest.map((x) => (
             <button key={x.id} class="row between small" style={{ padding: '7px 0', width: '100%', textAlign: 'left' }} onClick={() => openEditor({ tx: x })}>
               <span class="ellipsis">
-                {cats.get(x.categoryId)?.icon} {x.merchant || x.description} <span class="muted">· {fmtDate(x.date)}</span>
+                {cats.get(x.categoryId)?.icon} {merchants.name(x.merchant) || x.description} <span class="muted">· {fmtDate(x.date)}</span>
               </span>
               <span class="num bold">{formatEur(x.eurMinor)}</span>
             </button>
@@ -368,7 +370,8 @@ function YearReport({ year, setYear, openMonth }: { year: number; setYear: (y: n
 }
 
 function MerchantCard({ txs, cats, n = 5 }: { txs: Transaction[]; cats: CatMap; n?: number }) {
-  const list = topMerchants(txs, cats, n);
+  const { merchants } = useApp();
+  const list = topMerchants(txs, cats, n, merchants);
   if (!list.length) return null;
   return (
     <section class="card">

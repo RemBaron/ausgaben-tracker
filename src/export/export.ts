@@ -23,8 +23,12 @@ export const CSV_COLUMNS = [
   'source',
   'account',
   'tags',
-  'notes'
+  'notes',
+  'merchant_group'
 ] as const;
+
+/** Liefert den zusammengefassten Händlernamen (siehe domain/merchants.ts). */
+export type MerchantNamer = (raw: string) => string;
 
 function cell(v: string, delim: string): string {
   if (v.includes(delim) || v.includes('"') || v.includes('\n') || v.includes('\r')) {
@@ -39,7 +43,7 @@ function cell(v: string, delim: string): string {
  * - `excel-de`: Semikolon + Dezimalkomma (öffnet sich in deutschem Excel per Doppelklick korrekt)
  * Beträge sind immer positiv; `type` = expense | income.
  */
-export function toCsv(txs: Transaction[], categories: Category[], dialect: CsvDialect = 'standard'): string {
+export function toCsv(txs: Transaction[], categories: Category[], dialect: CsvDialect = 'standard', merchantName: MerchantNamer = (m) => m): string {
   const delim = dialect === 'excel-de' ? ';' : ',';
   const num = (n: number, digits: number) => {
     const s = n.toFixed(digits);
@@ -65,14 +69,15 @@ export function toCsv(txs: Transaction[], categories: Category[], dialect: CsvDi
       t.source,
       t.account,
       t.tags.join(' '),
-      t.notes
+      t.notes,
+      merchantName(t.merchant)
     ];
     lines.push(row.map((v) => cell(String(v ?? ''), delim)).join(delim));
   }
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
 
-export function toJson(txs: Transaction[], categories: Category[]): string {
+export function toJson(txs: Transaction[], categories: Category[], merchantName: MerchantNamer = (m) => m): string {
   const cats = new Map(categories.map((c) => [c.id, c.name]));
   return JSON.stringify(
     txs.map((t) => ({
@@ -92,7 +97,8 @@ export function toJson(txs: Transaction[], categories: Category[]): string {
       source: t.source,
       account: t.account,
       tags: t.tags,
-      notes: t.notes
+      notes: t.notes,
+      merchant_group: merchantName(t.merchant)
     })),
     null,
     2
@@ -148,6 +154,8 @@ export interface Backup {
   importProfiles: unknown[];
   importBatches: unknown[];
   recurring?: unknown[];
+  templates?: unknown[];
+  merchantAliases?: unknown[];
 }
 
 export async function createBackup(): Promise<string> {
@@ -161,7 +169,9 @@ export async function createBackup(): Promise<string> {
     fallbackRates: await db.fallbackRates.toArray(),
     importProfiles: await db.importProfiles.toArray(),
     importBatches: await db.importBatches.toArray(),
-    recurring: await db.recurring.toArray()
+    recurring: await db.recurring.toArray(),
+    templates: await db.templates.toArray(),
+    merchantAliases: await db.merchantAliases.toArray()
   };
   return JSON.stringify(backup);
 }
@@ -174,10 +184,12 @@ export async function restoreBackup(json: string): Promise<number> {
   }
   await db.transaction(
     'rw',
-    [db.transactions, db.categories, db.rules, db.fallbackRates, db.importProfiles, db.importBatches, db.recurring],
+    [db.transactions, db.categories, db.rules, db.fallbackRates, db.importProfiles, db.importBatches, db.recurring, db.templates, db.merchantAliases],
     async () => {
       await Promise.all([
         db.recurring.clear(),
+        db.templates.clear(),
+        db.merchantAliases.clear(),
         db.transactions.clear(),
         db.categories.clear(),
         db.rules.clear(),
@@ -192,7 +204,44 @@ export async function restoreBackup(json: string): Promise<number> {
       await db.importProfiles.bulkAdd((data.importProfiles ?? []) as never[]);
       await db.importBatches.bulkAdd((data.importBatches ?? []) as never[]);
       await db.recurring.bulkAdd((data.recurring ?? []) as never[]);
+      await db.templates.bulkAdd((data.templates ?? []) as never[]);
+      await db.merchantAliases.bulkAdd((data.merchantAliases ?? []) as never[]);
     }
   );
   return data.transactions.length;
+}
+
+// ---------- Backup erstellen + Erinnerung ----------
+
+export const BACKUP_REMIND_DAYS = 30;
+
+/**
+ * Erstellt ein Backup und übergibt es an das Teilen-Menü (Android: Google Drive, Mail …)
+ * oder lädt es herunter. Merkt sich den Zeitpunkt für die Backup-Erinnerung.
+ */
+export async function runBackup(mode: 'share' | 'download' = 'share'): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const json = await createBackup();
+  const name = exportFileName('ausgaben-backup', 'json');
+  let res: 'shared' | 'downloaded' | 'cancelled';
+  if (mode === 'download') {
+    download(new Blob([json], { type: 'application/json' }), name);
+    res = 'downloaded';
+  } else {
+    res = await shareOrDownload(json, name, 'application/json');
+  }
+  if (res !== 'cancelled') await db.meta.put({ key: 'lastBackupAt', value: Date.now() });
+  return res;
+}
+
+/** Soll die Übersicht an ein Backup erinnern? Gibt die Tage seit dem letzten Backup zurück (null = noch nie). */
+export function backupReminder(
+  lastBackupAt: number | undefined,
+  snoozeUntil: number | undefined,
+  txCount: number,
+  now = Date.now()
+): { show: boolean; days: number | null } {
+  const days = lastBackupAt ? Math.floor((now - lastBackupAt) / 86_400_000) : null;
+  if (txCount === 0) return { show: false, days };
+  if (snoozeUntil && snoozeUntil > now) return { show: false, days };
+  return { show: days === null ? txCount >= 5 : days >= BACKUP_REMIND_DAYS, days };
 }

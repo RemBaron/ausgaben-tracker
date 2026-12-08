@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { FxSource, Interval, Kind, Transaction } from '../../domain/types';
+import type { FxSource, Interval, Kind, Template, Transaction } from '../../domain/types';
 import { INTERVALS, intervalLabel } from '../../domain/recurring';
-import { createRecurringFrom, materializeRecurring } from '../../db/repo';
+import { createRecurringFrom, createTemplateFrom, materializeRecurring } from '../../db/repo';
 import { db } from '../../db/db';
 import { PAYMENT_METHODS } from '../../domain/types';
 import { useApp } from '../context';
-import { Segmented, Sheet, CatIcon } from '../components';
+import { Segmented, Sheet, CatIcon, Switch } from '../components';
 import { Icon } from '../icons';
 import { todayISO, fmtDate } from '../../lib/dates';
 import { uid } from '../../lib/id';
@@ -24,23 +24,27 @@ interface FxState {
   source: FxSource;
 }
 
-export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transaction; initialKind?: Kind; onClose: () => void }) {
+export function TransactionEditor({ tx, initialKind, template, onClose }: { tx?: Transaction; initialKind?: Kind; template?: Template; onClose: () => void }) {
   const app = useApp();
   const isNew = !tx;
   const [lastCurrency, setLastCurrency] = useStoredState('editor.lastCurrency', 'EUR');
   const [lastPayment, setLastPayment] = useStoredState('editor.lastPayment', 'Karte');
 
-  const [kind, setKind] = useState<Kind>(tx?.kind ?? initialKind ?? 'expense');
-  const [amountStr, setAmountStr] = useState(tx ? toInputString(tx.amountMinor, tx.currency) : '');
-  const [currency, setCurrency] = useState(tx?.currency ?? lastCurrency);
+  // Vorbelegung: bestehende Buchung, sonst Favorit, sonst zuletzt verwendete Werte
+  const src = tx ?? template;
+  const [kind, setKind] = useState<Kind>(src?.kind ?? initialKind ?? 'expense');
+  const [amountStr, setAmountStr] = useState(src && src.amountMinor > 0 ? toInputString(src.amountMinor, src.currency) : '');
+  const [currency, setCurrency] = useState(src?.currency ?? lastCurrency);
   const [date, setDate] = useState(tx?.date ?? todayISO());
-  const [merchant, setMerchant] = useState(tx?.merchant ?? '');
-  const [description, setDescription] = useState(tx?.description ?? '');
-  const [categoryId, setCategoryId] = useState(tx?.categoryId ?? '');
-  const [catTouched, setCatTouched] = useState(!!tx);
-  const [payment, setPayment] = useState(tx?.paymentMethod ?? lastPayment);
+  const [merchant, setMerchant] = useState(src?.merchant ?? '');
+  const [description, setDescription] = useState(src?.description ?? '');
+  const [categoryId, setCategoryId] = useState(src?.categoryId ?? '');
+  const [catTouched, setCatTouched] = useState(!!src);
+  const [payment, setPayment] = useState(src?.paymentMethod ?? lastPayment);
   const [notes, setNotes] = useState(tx?.notes ?? '');
-  const [tagsStr, setTagsStr] = useState(tx?.tags.join(', ') ?? '');
+  const [tagsStr, setTagsStr] = useState(src?.tags.join(', ') ?? '');
+  const [fav, setFav] = useState(false);
+  const [favName, setFavName] = useState('');
   const [showMore, setShowMore] = useState(!!(tx && (tx.notes || tx.tags.length || tx.description)));
   const [otherCur, setOtherCur] = useState(false);
   const [repeat, setRepeat] = useState<Interval | 'none'>('none');
@@ -106,6 +110,23 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
   const eurMinor = effRate && amountMinor > 0 ? toEurMinor(amountMinor, currency, effRate.rate) : null;
   const valid = amountMinor > 0 && !!effRate && !!categoryId && /^\d{4}-\d{2}-\d{2}$/.test(date);
 
+  /** Felder aus einem Favoriten übernehmen (Datum bleibt) */
+  const applyTemplate = (t: Template) => {
+    setKind(t.kind);
+    setAmountStr(t.amountMinor > 0 ? toInputString(t.amountMinor, t.currency) : '');
+    setCurrency(t.currency);
+    setManualRate(null);
+    setMerchant(t.merchant);
+    setDescription(t.description);
+    setCategoryId(t.categoryId);
+    setCatTouched(true);
+    setPayment(t.paymentMethod);
+    setTagsStr(t.tags.join(', '));
+    if (t.amountMinor <= 0) setTimeout(() => amountRef.current?.focus(), 50);
+  };
+  const favs = isNew && !template ? app.templates.filter((t) => t.kind === kind) : [];
+  const displayName = merchant.trim() ? app.merchants.name(merchant) : '';
+
   const switchKind = (k: Kind) => {
     setKind(k);
     if (!catTouched || app.cats.get(categoryId)?.kind !== k) {
@@ -149,6 +170,10 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
         await createRecurringFrom(t, repeat);
         const n = await materializeRecurring();
         if (n > 0) toast(`${n} vergangene Termine der Serie nachgetragen`);
+      }
+      if (fav) {
+        await createTemplateFrom(t, favName || t.merchant || app.cats.get(t.categoryId)?.name || 'Favorit');
+        toast('Als Favorit gemerkt');
       }
       if (isNew) {
         setLastCurrency(currency);
@@ -199,6 +224,20 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
             { value: 'income', label: 'Einnahme', cls: 'income' }
           ]}
         />
+
+        {favs.length > 0 && (
+          <div class="field">
+            <span class="label">Favoriten</span>
+            <div class="chips">
+              {favs.map((t) => (
+                <button key={t.id} class="chip" onClick={() => applyTemplate(t)}>
+                  {app.cats.get(t.categoryId)?.icon} {t.name}
+                  {t.amountMinor > 0 && <span class="muted"> · {formatMoney(t.amountMinor, t.currency)}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div>
           <div class="amount-input">
@@ -317,6 +356,11 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
               <option key={m} value={m} />
             ))}
           </datalist>
+          {displayName && displayName !== merchant.trim() && (
+            <span class="tiny muted">
+              Wird angezeigt als „{displayName}“ (Mehr → Händler)
+            </span>
+          )}
         </div>
 
         <div class="field">
@@ -386,6 +430,26 @@ export function TransactionEditor({ tx, initialKind, onClose }: { tx?: Transacti
               </div>
             </div>
           )
+        )}
+
+        <div class="row between">
+          <div>
+            <div class="bold small">Als Favorit merken</div>
+            <div class="tiny muted">Später mit einem Tipp auf der Übersicht buchen</div>
+          </div>
+          <Switch on={fav} onChange={setFav} />
+        </div>
+        {fav && (
+          <div class="field">
+            <label for="fav-name">Name des Favoriten</label>
+            <input
+              id="fav-name"
+              class="input"
+              placeholder={merchant.trim() || app.cats.get(categoryId)?.name || 'z. B. Kaffee'}
+              value={favName}
+              onInput={(e) => setFavName(e.currentTarget.value)}
+            />
+          </div>
         )}
 
         {!showMore ? (

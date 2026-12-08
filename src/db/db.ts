@@ -5,8 +5,10 @@ import type {
   FxCacheEntry,
   ImportBatch,
   ImportProfile,
+  MerchantAlias,
   Recurring,
   Rule,
+  Template,
   Transaction
 } from '../domain/types';
 import { defaultCategories, defaultRules } from '../domain/defaults';
@@ -26,6 +28,8 @@ export class AppDB extends Dexie {
   importBatches!: Table<ImportBatch, string>;
   meta!: Table<MetaEntry, string>;
   recurring!: Table<Recurring, string>;
+  templates!: Table<Template, string>;
+  merchantAliases!: Table<MerchantAlias, string>;
 
   constructor() {
     super('ausgaben-tracker');
@@ -43,6 +47,11 @@ export class AppDB extends Dexie {
     this.version(2).stores({
       transactions: 'id, date, kind, categoryId, currency, source, account, importHash, importBatchId, recurringId',
       recurring: 'id, nextDate'
+    });
+    // v3: Favoriten und Händler-Zuordnungen (bestehende Daten bleiben unverändert erhalten)
+    this.version(3).stores({
+      templates: 'id, order',
+      merchantAliases: 'key'
     });
 
     // Erststart: Standardkategorien und -regeln anlegen

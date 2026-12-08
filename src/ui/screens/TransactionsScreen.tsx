@@ -33,7 +33,7 @@ export function TransactionsScreen() {
   const [showExport, setShowExport] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'date', asc: false });
 
-  const filtered = useMemo(() => sortTx(applyFilter(txs, f, cats)), [txs, f, cats]);
+  const filtered = useMemo(() => sortTx(applyFilter(txs, f, cats, app.merchants.name)), [txs, f, cats, app.merchants]);
   const sum = useMemo(() => totals(filtered, cats), [filtered, cats]);
 
   const labelFor = (by: GroupBy, key: string) => {
@@ -61,7 +61,7 @@ export function TransactionsScreen() {
         case 'date':
           return t.date + String(t.createdAt).padStart(15, '0');
         case 'merchant':
-          return t.merchant.toLowerCase();
+          return (app.merchants.name(t.merchant) || t.description).toLowerCase();
         case 'category':
           return cats.get(t.categoryId)?.name ?? '';
         case 'eur':
@@ -265,7 +265,7 @@ export function TransactionsScreen() {
                   return (
                     <tr key={t.id} onClick={() => app.openEditor({ tx: t })}>
                       <td class="num">{fmtDate(t.date)}</td>
-                      <td class="trunc">{t.merchant || t.description}</td>
+                      <td class="trunc">{app.merchants.name(t.merchant) || t.description}</td>
                       <td>
                         <span class="row" style={{ gap: 6 }}>
                           <CatIcon cat={c} small /> {c?.name}

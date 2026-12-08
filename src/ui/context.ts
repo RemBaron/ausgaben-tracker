@@ -1,6 +1,7 @@
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { Category, Kind, Rule, Transaction } from '../domain/types';
+import type { Category, Kind, Rule, Template, Transaction } from '../domain/types';
+import type { MerchantIndex } from '../domain/merchants';
 import type { CatMap, Filter } from '../domain/stats';
 import { currentMonth } from '../lib/dates';
 
@@ -12,11 +13,21 @@ export interface AppCtx {
   categories: Category[];
   cats: CatMap;
   rules: Rule[];
-  openEditor: (opts?: { tx?: Transaction; kind?: Kind }) => void;
+  /** zusammengefasste Händlernamen */
+  merchants: MerchantIndex;
+  templates: Template[];
+  openEditor: (opts?: EditorOpts) => void;
   go: (tab: Tab) => void;
   listFilter: Filter;
   setListFilter: (f: Filter) => void;
   lockNow: () => void;
+}
+
+export interface EditorOpts {
+  tx?: Transaction;
+  kind?: Kind;
+  /** neue Buchung aus einem Favoriten vorbelegen */
+  template?: Template;
 }
 
 export const Ctx = createContext<AppCtx>(null as unknown as AppCtx);

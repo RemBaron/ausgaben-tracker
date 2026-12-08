@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useBackButton } from './hooks';
+import { useApp } from './context';
 import { Icon, type IconName } from './icons';
 import type { Category, Transaction } from '../domain/types';
 import { formatEur, formatMoney } from '../domain/money';
@@ -79,6 +80,7 @@ export function CatIcon({ cat, small }: { cat?: Category; small?: boolean }) {
 // ---------- Buchungszeile ----------
 
 export function TxRow({ tx, cat, onClick, showDate }: { tx: Transaction; cat?: Category; onClick: () => void; showDate?: boolean }) {
+  const { merchants } = useApp();
   const isIncome = tx.kind === 'income';
   const foreign = tx.currency !== 'EUR';
   const sub = [cat?.name ?? 'Ohne Kategorie', showDate ? tx.date.split('-').reverse().join('.') : null, tx.source !== 'manual' ? tx.account || 'Import' : tx.paymentMethod]
@@ -88,7 +90,7 @@ export function TxRow({ tx, cat, onClick, showDate }: { tx: Transaction; cat?: C
     <button class="tx-row" onClick={onClick}>
       <CatIcon cat={cat} />
       <div class="tx-main">
-        <div class="tx-title ellipsis">{tx.merchant || tx.description || '—'}</div>
+        <div class="tx-title ellipsis">{merchants.name(tx.merchant) || tx.description || '—'}</div>
         <div class="tx-sub ellipsis">{sub}</div>
       </div>
       <div class={`tx-amount num ${isIncome ? 'pos' : ''} ${cat?.excluded ? 'excluded' : ''}`}>

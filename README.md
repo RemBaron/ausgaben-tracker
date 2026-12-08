@@ -17,6 +17,9 @@ Die App funktioniert vollständig offline.
 | **Budgets** | Monatsbudget pro Ausgaben-Kategorie (*Mehr → Budgets*). Die Übersicht zeigt Fortschrittsbalken, Restbetrag pro Tag und warnt ab 80 % (gelb) bzw. über 100 % (rot) |
 | **Wiederkehrende Buchungen** | Im Editor „Wiederholen“ wählen (wöchentlich, monatlich, vierteljährlich, jährlich). Fällige Termine werden beim Öffnen der App automatisch gebucht, verpasste nachgetragen. Verwaltung mit Pause, Enddatum und Fixkosten-Summe unter *Mehr → Wiederkehrende Buchungen* |
 | **Berichte** | Monatsbericht (Vergleich mit Vormonat und Vorjahr, Tagesverlauf, Budgets, Kategorien, Top-Händler, größte Ausgaben) und Jahresbericht (Monatstabelle, Kategorien, Top-10-Händler, Vergleich mit dem Vorjahreszeitraum) |
+| **Favoriten** | Beim Erfassen „Als Favorit merken“ einschalten. Auf der Übersicht bucht ein Tipp den Favoriten sofort mit heutigem Datum (mit „Rückgängig“). Ohne festen Betrag fragt die App nach dem Betrag. Verwaltung unter *Mehr → Favoriten* |
+| **Händler zusammenfassen** | Schreibweisen wie „AMZN Mktp ES*2K3“ und „Amazon EU“ erscheinen als „Amazon“: bekannte Marken automatisch, sonst nach den ersten Wörtern ohne Nummern und Rechtsformen. Unter *Mehr → Händler* umbenennen, zusammenführen, Schreibweisen lösen und Vorschläge bestätigen. Die Buchungen selbst bleiben unverändert |
+| **Backup-Erinnerung** | Hinweis auf der Übersicht, wenn das letzte Backup älter als 30 Tage ist (oder es noch keins gibt). „Jetzt sichern“ öffnet das Teilen-Menü, z. B. für Google Drive. „Später“ pausiert den Hinweis für 7 Tage |
 | **App-Sperre** | 4- oder 6-stellige PIN, optional Fingerabdruck (WebAuthn/Displaysperre des Handys). Sperre sofort oder nach 1/5/15 Minuten im Hintergrund. Nach 5 Fehlversuchen wachsende Wartezeit. „PIN vergessen?“ löscht alle Daten (vorher Backup!) |
 | **Umsätze** | Suche, Filter (Zeitraum, Art, Kategorie, Währung, Quelle, Konto), Gruppierung (Tag, Monat, Kategorie, Währung, Quelle, Konto), **Tabellenansicht** mit Sortierung, Originalbetrag als Zusatzinfo |
 | **Export** | CSV mit UTF-8-BOM (Variante *Standard* oder *Excel-DE*) und JSON, über das Android-Teilen-Menü oder als Download. Vollständiges JSON-Backup samt Wiederherstellung |
@@ -49,7 +52,7 @@ Weitere Befehle:
 
 | Befehl | Zweck |
 |---|---|
-| `npm test` | Unit-Tests (Parser, Duplikate, Regeln, Export, Serien, Budgets) |
+| `npm test` | Unit-Tests (Parser, Duplikate, Regeln, Export, Serien, Budgets, Händler, Backup-Erinnerung) |
 | `npm run typecheck` | TypeScript-Prüfung |
 | `npm run build` | Produktions-Build nach `dist/` |
 | `npm run preview` | Build lokal testen |
@@ -111,6 +114,7 @@ Datei: `ausgaben_JJJJ-MM-TT.csv`, UTF-8 mit BOM, eine Zeile pro Buchung, ältest
 | `account` | Konto bzw. Bank (bei Importen) |
 | `tags` | durch Leerzeichen getrennt |
 | `notes` | Notizen |
+| `merchant_group` | zusammengefasster Händlername (siehe *Mehr → Händler*) |
 
 Die Variante *Standard* nutzt `,` als Trennzeichen und `.` als Dezimalzeichen, die Variante *Excel-DE* `;` und `,`.
 
@@ -123,7 +127,7 @@ python tools/analyse/analyse.py ausgaben.csv --jahr 2026 --excel bericht.xlsx --
 ```
 
 Das Skript liefert Gesamtsummen, eine Monatstabelle mit Sparquote, Kategorien mit Anteilen, Kategorie × Monat,
-Top-Händler, Einnahmen, Fremdwährungen mit Kursspanne, Konten und Quellen sowie Zahlungsarten.
+Top-Händler (nach `merchant_group`), Einnahmen, Fremdwährungen mit Kursspanne, Konten und Quellen sowie Zahlungsarten.
 `--ohne` legt fest, welche Kategorien nicht zählen. `--konto BBVA` filtert nach Konto.
 `tools/analyse/beispiel.csv` enthält Testdaten.
 
@@ -149,7 +153,7 @@ ausgaben-tracker/
 │  ├─ import/              CSV (PapaParse), CAMT.053, Zahlen/Datum-Parser, Entwürfe + Duplikat-Hashes
 │  ├─ export/              CSV/JSON, Teilen/Download, Backup/Restore
 │  ├─ lock/                App-Sperre: PIN-Hash (PBKDF2), Fingerabdruck (WebAuthn), Sperrbildschirm
-│  └─ ui/                  Komponenten, Diagramme (SVG), Hooks, Screens, Budgets, Serien, Berichte
+│  └─ ui/                  Komponenten, Diagramme (SVG), Hooks, Screens, Budgets, Serien, Berichte, Favoriten, Händler
 ├─ tests/                  Vitest
 └─ tools/
    ├─ analyse/             Python-Auswertung + Beispieldaten

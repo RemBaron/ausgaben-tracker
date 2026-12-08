@@ -36,7 +36,10 @@ const P = {
   repeat: 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   fingerprint: 'M12 11v3a8 8 0 0 1-1.5 4.5M8 11a4 4 0 0 1 8 0v2a12 12 0 0 1-1 5M5 11a7 7 0 0 1 14 0v2M4.5 16a14 14 0 0 0 .5-3v-2M12 3a8 8 0 0 0-5.7 2.3',
-  backspace: 'M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6M12 9l6 6'
+  backspace: 'M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6M12 9l6 6',
+  star: 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z',
+  store: 'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',
+  merge: 'M6 3v6a6 6 0 0 0 6 6h6M15 12l3 3-3 3M6 21v-6'
 };
 
 export type IconName = keyof typeof P;

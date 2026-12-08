@@ -31,9 +31,9 @@ describe('CSV-Export', () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).trim().split('\r\n');
     expect(lines[0]).toBe(
-      'id,date,type,merchant,description,category,original_amount,original_currency,fx_rate_to_eur,fx_date,fx_source,eur_amount,payment_method,source,account,tags,notes'
+      'id,date,type,merchant,description,category,original_amount,original_currency,fx_rate_to_eur,fx_date,fx_source,eur_amount,payment_method,source,account,tags,notes,merchant_group'
     );
-    expect(lines[1]).toBe('t1,2026-11-20,expense,"Taxi ""Yellow"", NYC",,Mobilität,38.00,USD,0.862100,2026-11-20,ecb,32.76,Bar,manual,,urlaub,Flughafen');
+    expect(lines[1]).toBe('t1,2026-11-20,expense,"Taxi ""Yellow"", NYC",,Mobilität,38.00,USD,0.862100,2026-11-20,ecb,32.76,Bar,manual,,urlaub,Flughafen,"Taxi ""Yellow"", NYC"');
   });
 
   it('Excel-DE: Semikolon und Dezimalkomma', () => {

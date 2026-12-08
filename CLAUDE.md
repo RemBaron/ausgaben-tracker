@@ -20,6 +20,14 @@ Lokale Ausgaben-PWA. Alle Daten liegen in IndexedDB auf dem Handy, es gibt kein 
 - App-Sperre mit PIN **und** Fingerabdruck (`src/lock/`). Konfiguration in `db.meta` Schlüssel `'lock'`, nicht im Backup.
   Fingerabdruck nur auf dem Handy testbar (WebAuthn-Plattform-Authenticator).
 
+## Erweiterungen (08.12.2026, zweite Runde)
+- Favoriten: Tabelle `templates` (Dexie v3). `bookTemplate()` bucht sofort; ohne Kurs/Betrag öffnet sich der Editor vorbelegt.
+- Händler zusammenfassen: `src/domain/merchants.ts`. Nur Anzeige-Zuordnung, **Buchungen (`merchant`) werden nie geändert**,
+  damit Duplikat-Hashes und Historie stabil bleiben. Eigene Zuordnungen in Tabelle `merchantAliases` (Schlüssel `aliasKey()`).
+  Abgelehnte Vorschläge in `db.meta` `'merchantIgnored'`. Export hat die zusätzliche letzte Spalte `merchant_group`.
+- Backup-Erinnerung: `db.meta` `'lastBackupAt'` und `'backupSnoozeUntil'`, Logik in `backupReminder()` (export.ts).
+- Backup enthält jetzt auch `templates` und `merchantAliases`.
+
 ## Technik / Stolperfallen
 - Beträge immer als Ganzzahl in Minor Units (`amountMinor`, `eurMinor`); `fxRate`, `fxDate`, `fxSource` werden pro Buchung fixiert.
 - Duplikat-Hash: `assignHashes()` in `src/import/draft.ts`. **Formel nicht ändern**, sonst werden alte Importe nicht mehr als Duplikat erkannt.

@@ -70,6 +70,32 @@ export interface Recurring {
   updatedAt: number;
 }
 
+/** Favorit/Vorlage für häufige Buchungen („Kaffee 3,50 € Bar“). */
+export interface Template {
+  id: string;
+  /** Anzeigename, z. B. „Kaffee“ */
+  name: string;
+  kind: Kind;
+  merchant: string;
+  description: string;
+  categoryId: string;
+  /** 0 = Betrag beim Antippen abfragen */
+  amountMinor: number;
+  currency: string;
+  paymentMethod: string;
+  tags: string[];
+  order: number;
+  createdAt: number;
+}
+
+/** Eigene Händler-Zuordnung: automatischer Schlüssel einer Schreibweise → Anzeigename. */
+export interface MerchantAlias {
+  /** `rawKey()` der Schreibweise */
+  key: string;
+  name: string;
+  updatedAt: number;
+}
+
 export interface Category {
   id: string;
   name: string;

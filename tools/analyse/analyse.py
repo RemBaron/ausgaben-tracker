@@ -15,7 +15,7 @@ Was das Skript macht:
 
 Spalten der CSV (siehe README):
   id, date, type (expense|income), merchant, description, category, original_amount, original_currency,
-  fx_rate_to_eur, fx_date, fx_source, eur_amount, payment_method, source, account, tags, notes
+  fx_rate_to_eur, fx_date, fx_source, eur_amount, payment_method, source, account, tags, notes, merchant_group (optional)
 """
 from __future__ import annotations
 
@@ -47,9 +47,13 @@ def load(path: Path) -> pd.DataFrame:
     df["date"] = pd.to_datetime(df["date"], format="%Y-%m-%d")
     df["month"] = df["date"].dt.to_period("M").astype(str)
     df["year"] = df["date"].dt.year
-    for col in ("merchant", "description", "account", "tags", "notes", "payment_method"):
+    for col in ("merchant", "description", "account", "tags", "notes", "payment_method", "merchant_group"):
         if col in df:
             df[col] = df[col].fillna("")
+    # Zusammengefasster Händlername (ab App-Version mit „Händler zusammenfassen“), sonst Rohname
+    if "merchant_group" not in df:
+        df["merchant_group"] = df["merchant"]
+    df["merchant_group"] = df["merchant_group"].where(df["merchant_group"] != "", df["merchant"])
     # Vorzeichenbehafteter Betrag: Ausgaben negativ, Einnahmen positiv
     df["signed_eur"] = df["eur_amount"].where(df["type"] == "income", -df["eur_amount"])
     return df
@@ -102,7 +106,7 @@ def analyse(df: pd.DataFrame, top: int) -> dict[str, pd.DataFrame]:
     out["Kategorie x Monat"] = exp.pivot_table(index="category", columns="month", values="eur_amount", aggfunc="sum", fill_value=0.0)
 
     out["Top-Händler"] = (
-        exp.groupby("merchant")["eur_amount"].agg(Summe="sum", Anzahl="count").sort_values("Summe", ascending=False).head(top)
+        exp.groupby("merchant_group")["eur_amount"].agg(Summe="sum", Anzahl="count").sort_values("Summe", ascending=False).head(top)
     )
     out["Einnahmen"] = inc.groupby("category")["eur_amount"].agg(Summe="sum", Anzahl="count").sort_values("Summe", ascending=False)
     out["Währungen"] = (

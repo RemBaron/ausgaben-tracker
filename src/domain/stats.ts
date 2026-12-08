@@ -127,7 +127,7 @@ export function sourceMatches(s: Source, f: Filter['source']): boolean {
   return s !== 'manual';
 }
 
-export function applyFilter(txs: Transaction[], f: Filter, cats: CatMap): Transaction[] {
+export function applyFilter(txs: Transaction[], f: Filter, cats: CatMap, merchantName?: (raw: string) => string): Transaction[] {
   const q = normalizeText(f.q);
   const catSet = new Set(f.categoryIds);
   return txs.filter((t) => {
@@ -141,7 +141,7 @@ export function applyFilter(txs: Transaction[], f: Filter, cats: CatMap): Transa
     if (f.account !== 'all' && t.account !== f.account) return false;
     if (q) {
       const hay = normalizeText(
-        `${t.merchant} ${t.description} ${t.notes} ${t.tags.join(' ')} ${cats.get(t.categoryId)?.name ?? ''} ${t.account}`
+        `${t.merchant} ${merchantName ? merchantName(t.merchant) : ''} ${t.description} ${t.notes} ${t.tags.join(' ')} ${cats.get(t.categoryId)?.name ?? ''} ${t.account}`
       );
       if (!q.split(' ').every((w) => hay.includes(w))) return false;
     }

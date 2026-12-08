@@ -9,6 +9,8 @@ import { Icon } from '../icons';
 import { Donut, MonthBars } from '../charts';
 import { Empty, TxRow } from '../components';
 import { ExportSheet } from './ExportSheet';
+import { FavoritesCard, FavoritesSheet } from '../favorites';
+import { BackupReminder } from '../backupReminder';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -23,6 +25,7 @@ export function HomeScreen() {
   const [month, setMonth] = useState(currentMonth());
   const [showExport, setShowExport] = useState(false);
   const [showBudgets, setShowBudgets] = useState(false);
+  const [showFavs, setShowFavs] = useState(false);
   const [showAllBudgets, setShowAllBudgets] = useState(false);
   const [report, setReport] = useState<{ mode: 'month' | 'year'; month: string } | null>(null);
 
@@ -137,6 +140,9 @@ export function HomeScreen() {
             </button>
           </div>
         </section>
+
+        <BackupReminder />
+        <FavoritesCard onManage={() => setShowFavs(true)} />
 
         {app.loaded && txs.length === 0 ? (
           <section class="card">
@@ -269,6 +275,7 @@ export function HomeScreen() {
       </main>
       {showExport && <ExportSheet txs={txs} scopeLabel="Alle Buchungen" onClose={() => setShowExport(false)} />}
       {showBudgets && <BudgetsSheet onClose={() => setShowBudgets(false)} />}
+      {showFavs && <FavoritesSheet onClose={() => setShowFavs(false)} />}
       {report && <ReportSheet initialMode={report.mode} initialMonth={report.month} onClose={() => setReport(null)} />}
     </>
   );

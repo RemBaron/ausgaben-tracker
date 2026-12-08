@@ -1,6 +1,7 @@
 /** Schreibzugriffe auf die Datenbank. */
 import { db } from './db';
-import type { ImportBatch, Interval, Kind, Recurring, Transaction } from '../domain/types';
+import type { ImportBatch, Interval, Kind, Recurring, Template, Transaction } from '../domain/types';
+import { aliasKey, prettify, type MerchantGroup } from '../domain/merchants';
 import { dueDates, nextOccurrence } from '../domain/recurring';
 import { todayISO } from '../lib/dates';
 import { uid } from '../lib/id';
@@ -218,10 +219,86 @@ export async function deleteRecurring(id: string): Promise<void> {
 export async function deleteCategory(id: string, kind: Kind): Promise<void> {
   const target = defaultCategoryFor(kind);
   if (id === target) throw new Error('Die Standardkategorie kann nicht gelöscht werden.');
-  await db.transaction('rw', [db.transactions, db.categories, db.rules, db.recurring], async () => {
+  await db.transaction('rw', [db.transactions, db.categories, db.rules, db.recurring, db.templates], async () => {
     await db.transactions.where('categoryId').equals(id).modify({ categoryId: target });
     await db.recurring.filter((r) => r.categoryId === id).modify({ categoryId: target });
+    await db.templates.filter((r) => r.categoryId === id).modify({ categoryId: target });
     await db.rules.filter((r) => r.categoryId === id).delete();
     await db.categories.delete(id);
   });
+}
+
+// ---------- Favoriten ----------
+
+/** Favorit aus einer Buchung anlegen. */
+export async function createTemplateFrom(t: Transaction, name: string, withAmount = true): Promise<Template> {
+  const last = await db.templates.orderBy('order').last();
+  const tpl: Template = {
+    id: uid(),
+    name: name.trim() || t.merchant || 'Favorit',
+    kind: t.kind,
+    merchant: t.merchant,
+    description: t.description,
+    categoryId: t.categoryId,
+    amountMinor: withAmount ? t.amountMinor : 0,
+    currency: t.currency,
+    paymentMethod: t.paymentMethod,
+    tags: t.tags,
+    order: (last?.order ?? 0) + 1,
+    createdAt: Date.now()
+  };
+  await db.templates.add(tpl);
+  return tpl;
+}
+
+/** Favorit sofort mit heutigem Datum buchen. Wirft einen Fehler, wenn kein Kurs verfügbar ist. */
+export async function bookTemplate(tpl: Template, date = todayISO()): Promise<Transaction> {
+  if (tpl.amountMinor <= 0) throw new Error('Dieser Favorit hat keinen festen Betrag.');
+  const fx = await getRate(tpl.currency, date);
+  const now = Date.now();
+  const t: Transaction = {
+    id: uid(),
+    kind: tpl.kind,
+    date,
+    merchant: tpl.merchant,
+    description: tpl.description,
+    categoryId: tpl.categoryId,
+    amountMinor: tpl.amountMinor,
+    currency: tpl.currency,
+    fxRate: fx.rate,
+    fxDate: fx.rateDate,
+    fxSource: fx.source,
+    eurMinor: toEurMinor(tpl.amountMinor, tpl.currency, fx.rate),
+    paymentMethod: tpl.paymentMethod,
+    notes: '',
+    tags: tpl.tags,
+    source: 'manual',
+    account: '',
+    createdAt: now,
+    updatedAt: now
+  };
+  await db.transactions.add(t);
+  return t;
+}
+
+// ---------- Händler zusammenfassen ----------
+// Es werden nur Zuordnungen gespeichert; die Buchungen selbst bleiben unverändert.
+
+/** Mehrere Händlergruppen unter einem Namen zusammenführen (auch: Gruppe umbenennen). */
+export async function mergeMerchantGroups(groups: MerchantGroup[], name: string): Promise<void> {
+  const n = name.trim();
+  if (!n) return;
+  const now = Date.now();
+  const keys = [...new Set(groups.flatMap((g) => g.keys))];
+  await db.merchantAliases.bulkPut(keys.map((key) => ({ key, name: n, updatedAt: now })));
+}
+
+/** Eigene Zuordnungen einer Gruppe entfernen (zurück zur automatischen Erkennung). */
+export async function resetMerchantGroup(g: MerchantGroup): Promise<void> {
+  await db.merchantAliases.bulkDelete(g.keys);
+}
+
+/** Eine Schreibweise aus ihrer Gruppe lösen: sie bekommt einen eigenen Namen. */
+export async function detachMerchantVariant(raw: string, name = prettify(raw)): Promise<void> {
+  await db.merchantAliases.put({ key: aliasKey(raw), name, updatedAt: Date.now() });
 }

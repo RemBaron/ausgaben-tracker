@@ -4,11 +4,12 @@ import { getLockConfig, type LockConfig } from './lock/lock';
 import { LockScreen } from './lock/LockScreen';
 import { toast } from './ui/toast';
 import { db, requestPersistentStorage } from './db/db';
-import type { Kind, Transaction } from './domain/types';
+import type { MerchantAlias, Template, Transaction } from './domain/types';
+import { buildMerchantIndex } from './domain/merchants';
 import { catMap, type Filter } from './domain/stats';
 import { refreshFallbackRates } from './fx/fx';
 import { QUICK_CURRENCIES } from './domain/currencies';
-import { Ctx, defaultFilter, type AppCtx, type Tab } from './ui/context';
+import { Ctx, defaultFilter, type AppCtx, type EditorOpts, type Tab } from './ui/context';
 import { useLive } from './ui/hooks';
 import { Icon } from './ui/icons';
 import { Toasts } from './ui/toast';
@@ -21,13 +22,16 @@ import { TransactionEditor } from './ui/screens/TransactionEditor';
 
 export function App() {
   const [tab, setTab] = useState<Tab>('home');
-  const [editor, setEditor] = useState<{ tx?: Transaction; kind?: Kind } | null>(null);
+  const [editor, setEditor] = useState<EditorOpts | null>(null);
   const [listFilter, setListFilter] = useState<Filter>(defaultFilter);
 
   const txs = useLive(() => db.transactions.toArray(), [], null as Transaction[] | null);
   const categories = useLive(() => db.categories.orderBy('order').toArray(), [], []);
   const rules = useLive(() => db.rules.orderBy('order').toArray(), [], []);
   const cats = useMemo(() => catMap(categories), [categories]);
+  const templates = useLive(() => db.templates.orderBy('order').toArray(), [], [] as Template[]);
+  const aliases = useLive(() => db.merchantAliases.toArray(), [], [] as MerchantAlias[]);
+  const merchants = useMemo(() => buildMerchantIndex(txs ?? [], aliases), [txs, aliases]);
 
   // ---------- App-Sperre ----------
   // 'checking' = Konfiguration wird gelesen, 'locked' = Sperrbildschirm, 'open' = entsperrt
@@ -95,6 +99,8 @@ export function App() {
     categories,
     cats,
     rules,
+    merchants,
+    templates,
     openEditor: (opts) => setEditor(opts ?? {}),
     go,
     listFilter,
@@ -128,7 +134,7 @@ export function App() {
         </div>
       </nav>
 
-      {editor && <TransactionEditor tx={editor.tx} initialKind={editor.kind} onClose={() => setEditor(null)} />}
+      {editor && <TransactionEditor tx={editor.tx} initialKind={editor.kind} template={editor.template} onClose={() => setEditor(null)} />}
       <Toasts />
     </Ctx.Provider>
   );

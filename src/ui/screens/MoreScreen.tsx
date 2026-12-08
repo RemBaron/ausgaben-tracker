@@ -10,7 +10,9 @@ import { applyRulesToUncategorized, deleteCategory, undoImport } from '../../db/
 import { refreshFallbackRates, setManualFallback } from '../../fx/fx';
 import { formatRate, isCurrencyCode, parseUserAmount } from '../../domain/money';
 import { QUICK_CURRENCIES, currencyName } from '../../domain/currencies';
-import { createBackup, download, exportFileName, restoreBackup } from '../../export/export';
+import { restoreBackup, runBackup } from '../../export/export';
+import { FavoritesSheet } from '../favorites';
+import { MerchantsSheet } from '../merchants';
 import { toast, toastError } from '../toast';
 import { getTheme, setTheme, type Theme } from '../theme';
 import { ExportSheet } from './ExportSheet';
@@ -20,10 +22,10 @@ import { RecurringSheet } from '../recurring';
 import { LockSettingsSheet } from '../../lock/LockSettings';
 import { defaultCategoryFor } from '../../domain/defaults';
 
-type Page = 'categories' | 'rules' | 'fx' | 'backup' | 'history' | 'about' | 'export' | 'report' | 'budgets' | 'recurring' | 'lock' | null;
+type Page = 'categories' | 'rules' | 'fx' | 'backup' | 'history' | 'about' | 'export' | 'report' | 'budgets' | 'recurring' | 'lock' | 'favorites' | 'merchants' | null;
 
 export function MoreScreen() {
-  const { txs, categories, rules, lockNow } = useApp();
+  const { txs, categories, rules, lockNow, templates, merchants } = useApp();
   const [page, setPage] = useState<Page>(null);
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const batches = useLive(() => db.importBatches.count(), [], 0);
@@ -49,9 +51,13 @@ export function MoreScreen() {
           />
           <div class="divider" />
           <ListItem icon="repeat" title="Wiederkehrende Buchungen" sub={`${recurringCount} Serien · Miete, Abos, Gehalt`} onClick={() => setPage('recurring')} />
+          <div class="divider" />
+          <ListItem icon="star" title="Favoriten" sub={`${templates.length} Favoriten · mit einem Tipp buchen`} onClick={() => setPage('favorites')} />
         </section>
 
         <section class="card flush">
+          <ListItem icon="store" title="Händler" sub={`${merchants.groups.length} Händler · Schreibweisen zusammenfassen`} onClick={() => setPage('merchants')} />
+          <div class="divider" />
           <ListItem icon="tag" title="Kategorien" sub={`${categories.filter((c) => !c.archived).length} aktiv · anpassbar`} onClick={() => setPage('categories')} />
           <div class="divider" />
           <ListItem icon="sliders" title="Regeln für Auto-Kategorien" sub={`${rules.length} Regeln`} onClick={() => setPage('rules')} />
@@ -101,6 +107,8 @@ export function MoreScreen() {
       {page === 'report' && <ReportSheet initialMode="month" onClose={() => setPage(null)} />}
       {page === 'budgets' && <BudgetsSheet onClose={() => setPage(null)} />}
       {page === 'recurring' && <RecurringSheet onClose={() => setPage(null)} />}
+      {page === 'favorites' && <FavoritesSheet onClose={() => setPage(null)} />}
+      {page === 'merchants' && <MerchantsSheet onClose={() => setPage(null)} />}
       {page === 'lock' && <LockSettingsSheet onClose={() => setPage(null)} onLockNow={lockNow} />}
     </>
   );
@@ -479,13 +487,12 @@ function FxPage({ onClose }: { onClose: () => void }) {
 
 function BackupPage({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
-  const backup = async () => {
+  const backup = async (mode: 'share' | 'download') => {
     setBusy(true);
     try {
-      const json = await createBackup();
-      download(new Blob([json], { type: 'application/json' }), exportFileName('ausgaben-backup', 'json'));
-      await db.meta.put({ key: 'lastBackupAt', value: Date.now() });
-      toast('Backup gespeichert');
+      const res = await runBackup(mode);
+      if (res === 'shared') toast('Backup geteilt');
+      if (res === 'downloaded') toast('Backup im Download-Ordner gespeichert');
     } catch (e) {
       toastError(e);
     } finally {
@@ -517,8 +524,11 @@ function BackupPage({ onClose }: { onClose: () => void }) {
             {typeof last?.value === 'number' && <div class="tiny muted">Letztes Backup: {new Date(last.value).toLocaleString('de-DE')}</div>}
           </div>
         </div>
-        <button class="btn block" disabled={busy} onClick={backup}>
-          <Icon name="download" size={20} /> Backup erstellen (JSON)
+        <button class="btn block" disabled={busy} onClick={() => backup('share')}>
+          <Icon name="share" size={20} /> Backup teilen (z. B. Google Drive)
+        </button>
+        <button class="btn block secondary" disabled={busy} onClick={() => backup('download')}>
+          <Icon name="download" size={20} /> Als Datei herunterladen
         </button>
         <label class="btn block ghost">
           <Icon name="upload" size={20} /> Backup wiederherstellen …

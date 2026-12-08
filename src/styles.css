@@ -1442,3 +1442,36 @@ button {
     max-width: 1000px;
   }
 }
+
+/* ==========================================================================
+   Favoriten
+   ========================================================================== */
+.fav-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.fav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  text-align: left;
+  min-width: 0;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+.fav:active {
+  transform: scale(0.97);
+  background: var(--primary-soft);
+}
+.fav:disabled {
+  opacity: 0.6;
+}
+.fav-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

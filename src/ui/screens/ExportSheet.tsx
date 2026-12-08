@@ -11,7 +11,7 @@ import { useStoredState } from '../hooks';
 
 /** Export-Dialog: CSV (UTF-8 BOM) oder JSON, über Teilen-Menü oder Download. */
 export function ExportSheet({ txs, scopeLabel, onClose }: { txs: Transaction[]; scopeLabel: string; onClose: () => void }) {
-  const { categories, cats } = useApp();
+  const { categories, cats, merchants } = useApp();
   const [format, setFormat] = useStoredState<'csv' | 'json'>('export.format', 'csv');
   const [dialect, setDialect] = useStoredState<CsvDialect>('export.dialect', 'standard');
   const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ export function ExportSheet({ txs, scopeLabel, onClose }: { txs: Transaction[]; 
     try {
       // älteste zuerst – angenehmer für die Auswertung am PC
       const list = sortTx(txs).reverse();
-      const content = format === 'csv' ? toCsv(list, categories, dialect) : toJson(list, categories);
+      const content = format === 'csv' ? toCsv(list, categories, dialect, merchants.name) : toJson(list, categories, merchants.name);
       const name = exportFileName('ausgaben', format);
       const res = await shareOrDownload(content, name, format === 'csv' ? 'text/csv' : 'application/json');
       if (res === 'shared') toast('Datei geteilt');
@@ -86,7 +86,7 @@ export function ExportSheet({ txs, scopeLabel, onClose }: { txs: Transaction[]; 
         )}
         <p class="small muted">
           Auf dem Smartphone öffnet sich das Teilen-Menü (z. B. Mail, Google Drive, Nearby Share). Spalten: id, date, type, merchant, description, category,
-          original_amount, original_currency, fx_rate_to_eur, fx_date, fx_source, eur_amount, payment_method, source, account, tags, notes.
+          original_amount, original_currency, fx_rate_to_eur, fx_date, fx_source, eur_amount, payment_method, source, account, tags, notes, merchant_group.
         </p>
       </div>
     </Sheet>
