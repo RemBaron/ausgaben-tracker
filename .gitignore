@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.log
+.DS_Store
+# echte Kontoauszüge und Exporte nie einchecken
+/daten/
+*.export.csv
+tools/analyse/out/
+__pycache__/
+.venv/

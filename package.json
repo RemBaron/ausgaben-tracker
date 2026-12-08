@@ -1,0 +1,29 @@
+{
+  "name": "ausgaben-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lokale Ausgaben-Tracking-PWA – alle Daten bleiben auf dem Gerät (IndexedDB).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "icons": "python tools/make_icons.py"
+  },
+  "dependencies": {
+    "dexie": "^4.0.11",
+    "papaparse": "^5.5.3",
+    "preact": "^10.26.9"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.2",
+    "@types/papaparse": "^5.3.16",
+    "happy-dom": "^17.4.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-pwa": "^1.0.1",
+    "vitest": "^3.2.4"
+  }
+}

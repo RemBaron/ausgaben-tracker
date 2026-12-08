@@ -1,0 +1,10 @@
+id,date,type,merchant,description,category,original_amount,original_currency,fx_rate_to_eur,fx_date,fx_source,eur_amount,payment_method,source,account,tags,notes
+a1,2026-10-02,expense,REWE,,Lebensmittel,54.20,EUR,1.000000,2026-10-02,identity,54.20,Karte,manual,,,
+a2,2026-10-05,income,Arbeitgeber GmbH,Gehalt Oktober,Gehalt & Lohn,3200.00,EUR,1.000000,2026-10-05,identity,3200.00,Konto,csv,BBVA,,
+a3,2026-10-11,expense,Tim Hortons,Kaffee Toronto,Restaurant & Café,7.45,CAD,0.655400,2026-10-11,ecb,4.88,Bar,manual,,urlaub-kanada,
+a4,2026-10-12,expense,Mercadona,,Lebensmittel,32.10,EUR,1.000000,2026-10-12,identity,32.10,Karte,csv,BBVA,,
+a5,2026-10-15,expense,Sparplan ETF,,Sparen & Investieren,250.00,EUR,1.000000,2026-10-15,identity,250.00,Konto,csv,Trade Republic,,
+a6,2026-11-01,expense,Hausverwaltung,Miete November,Wohnen & Miete,950.00,EUR,1.000000,2026-11-01,identity,950.00,Konto,csv,BBVA,,
+a7,2026-11-03,expense,Netflix,,Abos & Medien,13.99,EUR,1.000000,2026-11-03,identity,13.99,Karte,csv,Trade Republic,,
+a8,2026-11-05,income,Arbeitgeber GmbH,Gehalt November,Gehalt & Lohn,3200.00,EUR,1.000000,2026-11-05,identity,3200.00,Konto,csv,BBVA,,
+a9,2026-11-20,expense,Taxi NYC,,Mobilität,38.00,USD,0.862100,2026-11-20,ecb,32.76,Bar,manual,,,"Flughafen, Rückfahrt"
